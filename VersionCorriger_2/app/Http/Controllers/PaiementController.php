@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Paiement;
 use App\Models\Assurance;
 use App\Services\FedaPayService;
+use Illuminate\Support\Facades\Log;
 
 class PaiementController extends Controller
 {
@@ -17,7 +18,10 @@ class PaiementController extends Controller
     }
 
     public function index(){
-        $Paiement = Paiement::with(['user','assurance.client'])->orderBy('id','desc')->get();
+        $Paiement = Paiement::with(['user','assurance.client'])
+            ->where('status', 'completed')
+            ->orderBy('id','desc')
+            ->get();
         return response()->json([
             "Paiement"=>$Paiement,
         ]);
@@ -41,7 +45,8 @@ class PaiementController extends Controller
         $phone = $request->phone ? (string) $request->phone : null;
         $selectPhone = $request->select_phone ? (string) $request->select_phone : null;
 
-        $status = $method === 'cash' ? 'completed' : 'pending';
+        // Tous les paiements commencent en 'pending' - même cash nécessite validation
+        $status = 'pending';
 
         $paiement = Paiement::create([
             'assurance_id' => $assuranceId,
@@ -53,9 +58,15 @@ class PaiementController extends Controller
             'status' => $status,
         ]);
 
-        // For cash payments, immediately recalculate assurance status
-        if ($status === 'completed') {
-            $this->recalculateAssuranceStatus($assuranceId);
+        // Pour les paiements cash, validation manuelle requise
+        if ($method === 'cash') {
+            // Validation manuelle: admin doit confirmer le paiement cash
+            // Le statut reste 'pending' jusqu'à validation manuelle
+            Log::info('Cash payment created - manual validation required', [
+                'paiement_id' => $paiement->id,
+                'assurance_id' => $assuranceId,
+                'montant' => $amount
+            ]);
         }
 
         return response()->json([
@@ -175,6 +186,31 @@ class PaiementController extends Controller
         ]);
     }
 
+    public function updatePaiementStatus(Request $request)
+    {
+        $this->validate($request, [
+            'fedapay_transaction_id' => 'required|string',
+            'status' => 'required|in:pending,completed,failed,canceled'
+        ]);
+
+        $paiement = Paiement::where('fedapay_transaction_id', $request->fedapay_transaction_id)->first();
+        
+        if (!$paiement) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Paiement non trouvé'
+            ], 404);
+        }
+
+        $paiement->update(['status' => $request->status]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Statut du paiement mis à jour',
+            'paiement' => $paiement
+        ]);
+    }
+
     public function deletePaiement($id){
         $data = Paiement::find($id);
         $Paiement = $data->delete();
@@ -217,6 +253,53 @@ class PaiementController extends Controller
     }
 
     /**
+     * Gérer les redirections GET de FedaPay (annulation/succès)
+     */
+    public function fedaPayRedirect(Request $request)
+    {
+        $transactionId = $request->input('id');
+        $status = $request->input('status');
+        $close = $request->input('close');
+
+        Log::info('FedaPay redirect received', [
+            'transaction_id' => $transactionId,
+            'status' => $status,
+            'close' => $close,
+            'all_params' => $request->all()
+        ]);
+
+        $frontendUrl = env('FRONTEND_URL', 'https://itsmbenin.com');
+
+        // Traiter selon le statut
+        if ($transactionId) {
+            $paiement = Paiement::where('fedapay_transaction_id', $transactionId)->first();
+            
+            if ($paiement) {
+                // Vérifier si c'est une vraie annulation (pas juste une redirection d'initiation)
+                $timeSinceCreation = now()->diffInMinutes($paiement->created_at);
+                
+                if ($status === 'pending' && $close === 'true' && $timeSinceCreation > 1) {
+                    // Transaction annulée par l'utilisateur (après au moins 1 minute)
+                    $paiement->update(['status' => 'canceled']);
+                     Log::info('Payment canceled by user', ['paiement_id' => $paiement->id]);
+                    $redirectUrl = $frontendUrl . '/paiement-annule?transaction_id=' . $transactionId;
+                    return response("<script>window.location.href = '{$redirectUrl}';</script>");
+                } elseif ($status === 'approved') {
+                    // Transaction approuvée
+                    $paiement->update(['status' => 'completed']);
+                    $this->recalculateAssuranceStatus($paiement->assurance_id);
+                    $redirectUrl = $frontendUrl . '/paiement-succes?transaction_id=' . $transactionId;
+                    return response("<script>window.location.href = '{$redirectUrl}';</script>");
+                }
+            }
+        }
+
+        // Redirection par défaut (probablement initiation)
+        $redirectUrl = $frontendUrl . '/paiement';
+        return response("<script>window.location.href = '{$redirectUrl}';</script>");
+    }
+
+    /**
      * Vérifier le statut d'un paiement FedaPay
      */
     public function checkFedaPayStatus($transactionId)
@@ -254,6 +337,12 @@ class PaiementController extends Controller
     {
         $paiement = Paiement::where('fedapay_transaction_id', $transaction['id'])->first();
         if ($paiement) {
+             Log::info('FedaPay: Transaction approuvée', [
+                'transaction_id' => $transaction['id'],
+                'paiement_id' => $paiement->id,
+                'montant' => $paiement->montant
+            ]);
+            
             $paiement->update(['status' => 'completed']);
 
             // Si lié à une tranche (epargne), la marquer comme payée
@@ -268,6 +357,10 @@ class PaiementController extends Controller
             }
             // Paiement confirmé -> recalcul du statut de l'assurance
             $this->recalculateAssuranceStatus($paiement->assurance_id);
+        } else {
+             Log::warning('FedaPay: Transaction approuvée mais paiement non trouvé', [
+                'transaction_id' => $transaction['id']
+            ]);
         }
     }
 
@@ -275,6 +368,10 @@ class PaiementController extends Controller
     {
         $paiement = Paiement::where('fedapay_transaction_id', $transaction['id'])->first();
         if ($paiement) {
+             Log::warning('FedaPay: Transaction declined', [
+                'transaction_id' => $transaction['id'],
+                'paiement_id' => $paiement->id
+            ]);
             $paiement->update(['status' => 'failed']);
         }
     }
@@ -283,6 +380,10 @@ class PaiementController extends Controller
     {
         $paiement = Paiement::where('fedapay_transaction_id', $transaction['id'])->first();
         if ($paiement) {
+             Log::info('FedaPay: Transaction canceled', [
+                'transaction_id' => $transaction['id'],
+                'paiement_id' => $paiement->id
+            ]);
             $paiement->update(['status' => 'canceled']);
             // Annulation -> s'assurer que l'assurance reste en cours
             $this->recalculateAssuranceStatus($paiement->assurance_id);
@@ -317,15 +418,24 @@ class PaiementController extends Controller
 
         $assuranceAmount = (float) $assurance->montant;
         $paidAmount = (float) $totalPaid;
+        $remainingAmount = max(0, $assuranceAmount - $paidAmount);
 
-        if ($assuranceAmount > 0 && $paidAmount >= $assuranceAmount) {
-            if ($assurance->status !== 'solder') {
-                $assurance->update(['status' => 'solder']);
-            }
-        } else {
-            if ($assurance->status !== 'enCours') {
-                $assurance->update(['status' => 'enCours']);
-            }
+         Log::info('Recalcul statut assurance', [
+            'assurance_id' => $assuranceId,
+            'montant_total' => $assuranceAmount,
+            'montant_paye' => $paidAmount,
+            'montant_restant' => $remainingAmount
+        ]);
+
+        // Optimisation: une seule mise à jour avec tous les changements
+        $updates = ['montant_restant' => $remainingAmount];
+        
+        if ($remainingAmount <= 0 && $assurance->status !== 'solder') {
+            $updates['status'] = 'solder';
+             Log::info('Insurance fully paid', ['assurance_id' => $assuranceId]);
+        } else if ($remainingAmount > 0 && $assurance->status !== 'enCours') {
+            $updates['status'] = 'enCours';
         }
+        $assurance->update($updates);
     }
 }

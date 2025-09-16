@@ -11,8 +11,28 @@ use Carbon\Carbon;
 class AssuranceController extends Controller
 {
     public function index(){
-        $Assurance = Assurance::with(['client','categorie','user','epargnes'])->orderBy('id','desc')->get();
+        // Récupérer toutes les assurances avec leurs relations et paiements confirmés
+        $Assurance = Assurance::with(['client','categorie','user','epargnes', 'paiements' => function($query) {
+            $query->where('status', 'completed');
+        }])->orderBy('id','desc')->get();
+        
+        // Calculer montant_restant pour chaque assurance sans requêtes supplémentaires
+        $updateData = [];
+        foreach ($Assurance as $assurance) {
+            $totalPaid = $assurance->paiements->sum('montant');
+            $montantRestant = max(0, $assurance->montant - $totalPaid);
+            $assurance->setAttribute('montant_restant', $montantRestant);
+            $updateData[] = ['id' => $assurance->id, 'montant_restant' => $montantRestant];
+        }
+        
+        // Mise à jour en lot pour optimiser les performances
+        if (!empty($updateData)) {
+            foreach ($updateData as $data) {
+                Assurance::where('id', $data['id'])->update(['montant_restant' => $data['montant_restant']]);
+            }
+        }
         $select = Assurance::orderBy('id','desc')->get();
+        
         return response()->json([
             "Assurance"=>$Assurance,
             "select"=>$select
@@ -66,6 +86,7 @@ class AssuranceController extends Controller
             "echeance"=>$request->echeance,
             "method_epargne"=>$request->method_epargne,
             "montant"=>$montant,
+            "montant_restant"=>$montant, // Initialement, tout le montant reste à payer
             "place"=>$request->place,
             'poids'=>$request->poids,
             "status"=>$request->status,
@@ -94,6 +115,16 @@ class AssuranceController extends Controller
         }
 
         // Ne pas autoriser la mise à jour aveugle de tous les champs
+        // Validation du montant si fourni
+        if ($request->has('montant')) {
+            $montant = floatval($request->montant);
+            if ($montant <= 0) {
+                return response()->json([
+                    'message'=>'Le montant doit être supérieur à 0'
+                ], 422);
+            }
+        }
+
         $allowed = [
             'code','client_id','categorie_id','type','caburant','puissance','duree',
             'immatricule','annerFiscal','echeance','method_epargne','montant','place','poids','user_id'
@@ -123,8 +154,8 @@ class AssuranceController extends Controller
                     // Forcer le statut à rester en cours si condition non remplie
                     $assurance->update(['status' => 'enCours']);
                 }
-            } elseif (in_array($requestedStatus, ['enCours'])) {
-                // Autoriser explicitement le retour à enCours si nécessaire
+            } elseif (in_array($requestedStatus, ['enCours', 'valider', 'bloquer'])) {
+                // Autoriser les autres statuts valides
                 $assurance->update(['status' => $requestedStatus]);
             }
         }
@@ -150,9 +181,44 @@ class AssuranceController extends Controller
     }
 
     public function getAssuranceClient($client_id){
-        $Assurance = Assurance::with(['client','categorie','user','epargnes'])->where('client_id',$client_id)->get();
+        // Validation sécurisée de l'ID client
+        if (!is_numeric($client_id) || $client_id <= 0) {
+            return response()->json(['error' => 'ID client invalide'], 400);
+        }
+        
+        $Assurance = Assurance::with(['client','categorie','user','epargnes', 'paiements' => function($query) {
+            $query->where('status', 'completed');
+        }])->where('client_id', (int)$client_id)->get();
+        
+        // Calculer montant_restant sans requêtes supplémentaires
+        foreach ($Assurance as $assurance) {
+            $totalPaid = $assurance->paiements->sum('montant');
+            $assurance->setAttribute('montant_restant', max(0, $assurance->montant - $totalPaid));
+        }
+        
         return response()->json([
             "Assurance"=>$Assurance
         ]);
+    }
+
+    /**
+     * Met à jour le montant_restant d'une assurance
+     */
+    private function updateMontantRestant($assuranceId)
+    {
+        $assurance = Assurance::find($assuranceId);
+        if (!$assurance) return;
+
+        // Calculer le total des paiements confirmés
+        $totalPaid = Paiement::where('assurance_id', $assuranceId)
+            ->where('status', 'completed')
+            ->sum('montant');
+
+        $montantRestant = max(0, $assurance->montant - $totalPaid);
+        
+        // Mettre à jour le montant_restant
+        $assurance->update(['montant_restant' => $montantRestant]);
+        
+        return $montantRestant;
     }
 }

@@ -9,7 +9,7 @@ class Assurance extends Model
 {
     use HasFactory;
 
-    protected $fillable = ["code","client_id","categorie_id","type","caburant","puissance","duree","immatricule","annerFiscal","echeance","method_epargne","montant","place","poids",'status','user_id'];
+    protected $fillable = ["code","client_id","categorie_id","type","caburant","puissance","duree","immatricule","anneeFiscale","echeance","method_epargne","montant","montant_restant","place","poids",'status','user_id'];
 
     public function client()
     {
