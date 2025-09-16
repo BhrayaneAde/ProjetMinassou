@@ -32,6 +32,9 @@
 
         <!-- Main CSS -->
         <link rel="stylesheet" href="{{asset('assets/css/style.css')}}">
+        
+        <!-- Dashboard Custom CSS -->
+        <link rel="stylesheet" href="{{asset('resources/css/dashboard-custom.css')}}">
 
         <style>
             body {
@@ -40,6 +43,40 @@
                 color: #878A99 !important;
                 line-height: 1.5 !important;
                 background-color: #F7F8F9 !important;
+            }
+            
+            /* Améliorations supplémentaires */
+            .card {
+                border: none;
+                box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+                transition: all 0.3s ease;
+            }
+            
+            .card:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+            }
+            
+            .table th {
+                font-weight: 600;
+                text-transform: uppercase;
+                font-size: 0.75rem;
+                letter-spacing: 0.5px;
+                border-bottom: 2px solid #dee2e6;
+            }
+            
+            .badge {
+                font-weight: 500;
+                padding: 0.5rem 0.75rem;
+            }
+            
+            .btn {
+                font-weight: 500;
+                transition: all 0.2s ease;
+            }
+            
+            .btn:hover {
+                transform: translateY(-1px);
             }
         </style>
 

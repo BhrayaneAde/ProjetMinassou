@@ -9,6 +9,7 @@ use App\Http\Controllers\TarifController;
 use App\Http\Controllers\AssuranceController;
 use App\Http\Controllers\EpargneController;
 use App\Http\Controllers\PaiementController;
+use App\Http\Controllers\DashboardController;
 // use App\Http\Controllers\CommissionController;
 
 /*
@@ -35,8 +36,9 @@ Route::post('/sendcode', [UserController::class, 'sendResetCode']);
 //VerifyCode
 Route::post('/verifycode', [UserController::class, 'verifyResetCode']);
 
-//FedaPay Webhook (public route)
-Route::post('/fedapay/webhook', [PaiementController::class, 'fedaPayWebhook']);
+//FedaPay Webhook (public route with CSRF protection bypass)
+Route::post('/fedapay/webhook', [PaiementController::class, 'fedaPayWebhook'])->withoutMiddleware(['web']);
+Route::get('/fedapay/webhook', [PaiementController::class, 'fedaPayRedirect'])->withoutMiddleware(['web']);
 
 //ClientController
 Route::post('/addclient',[ClientController::class, 'createClient']);
@@ -114,9 +116,13 @@ Route::middleware(['auth:sanctum','throttle:import'])->group(function(){
     Route::post('/createpaiement',[PaiementController::class, 'createPaiement']);
     Route::post('/fedapay/initiate',[PaiementController::class, 'initiateFedaPayPayment']);
     Route::get('/fedapay/status/{transactionId}',[PaiementController::class, 'checkFedaPayStatus']);
-    //Route::put('/updatepaiement/{id}',[PaiementController::class, 'updatePaiement']);
+    Route::patch('/paiement',[PaiementController::class, 'updatePaiementStatus']);
     Route::delete('/deletepaiement/{id}',[PaiementController::class, 'deletePaiement']);
     Route::get('/clientfilter/{client_id}',[PaiementController::class,'clientPaiement']);
+    
+    //Cash Payment Validation
+    Route::get('/cash-payments/pending', [\App\Http\Controllers\CashPaymentController::class, 'getPendingCashPayments']);
+    Route::post('/cash-payments/{paiementId}/validate', [\App\Http\Controllers\CashPaymentController::class, 'validateCashPayment']);
 
     // //CommissionController
     // Route::get('/allcommission',[CommissionController::class, 'index']);
@@ -124,5 +130,11 @@ Route::middleware(['auth:sanctum','throttle:import'])->group(function(){
     // Route::post('/createcommission',[CommissionController::class, 'createCommission']);
     // Route::put('/updatecommission/{id}',[CommissionController::class, 'updateCommission']);
     // Route::delete('/deletecommission/{id}',[CommissionController::class, 'deleteCommission']);
+
+    //DashboardController
+    Route::get('/dashboard/stats',[DashboardController::class, 'getStats']);
+    Route::get('/dashboard/client/{clientId}',[DashboardController::class, 'getClientStats']);
+    Route::get('/dashboard/paiement/{paiementId}',[DashboardController::class, 'getPaiementDetails']);
+    Route::get('/dashboard/search-paiements',[DashboardController::class, 'searchPaiementsByMontant']);
 
 });
