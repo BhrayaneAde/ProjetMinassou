@@ -137,4 +137,8 @@ Route::middleware(['auth:sanctum','throttle:import'])->group(function(){
     Route::get('/dashboard/paiement/{paiementId}',[DashboardController::class, 'getPaiementDetails']);
     Route::get('/dashboard/search-paiements',[DashboardController::class, 'searchPaiementsByMontant']);
 
+<<<<<<< HEAD
 });
+=======
+});
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f

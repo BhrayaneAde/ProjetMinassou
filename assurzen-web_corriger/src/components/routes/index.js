@@ -40,6 +40,15 @@ const routes = [
                 path: "paiement/cancel",
                 component: ()=>import('../pages/payment-cancel.vue')
             },
+            {
+                path: "paiement-annule",
+                component: ()=>import('../pages/payment-cancel.vue')
+            },
+            {
+                path: "paiement-succes",
+                component: ()=>import('../pages/payment-success.vue')
+            },
+
         ]
     }
 ];

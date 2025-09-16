@@ -62,7 +62,11 @@ class PaiementController extends Controller
         if ($method === 'cash') {
             // Validation manuelle: admin doit confirmer le paiement cash
             // Le statut reste 'pending' jusqu'à validation manuelle
+<<<<<<< HEAD
             Log::info('Cash payment created - manual validation required', [
+=======
+            \Log::info('Cash payment created - manual validation required', [
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
                 'paiement_id' => $paiement->id,
                 'assurance_id' => $assuranceId,
                 'montant' => $amount
@@ -261,14 +265,22 @@ class PaiementController extends Controller
         $status = $request->input('status');
         $close = $request->input('close');
 
+<<<<<<< HEAD
         Log::info('FedaPay redirect received', [
+=======
+        \Log::info('FedaPay redirect received', [
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
             'transaction_id' => $transactionId,
             'status' => $status,
             'close' => $close,
             'all_params' => $request->all()
         ]);
 
+<<<<<<< HEAD
         $frontendUrl = env('FRONTEND_URL', 'https://itsmbenin.com');
+=======
+        $frontendUrl = env('FRONTEND_URL', 'http://127.0.0.1:5173');
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
 
         // Traiter selon le statut
         if ($transactionId) {
@@ -281,7 +293,11 @@ class PaiementController extends Controller
                 if ($status === 'pending' && $close === 'true' && $timeSinceCreation > 1) {
                     // Transaction annulée par l'utilisateur (après au moins 1 minute)
                     $paiement->update(['status' => 'canceled']);
+<<<<<<< HEAD
                      Log::info('Payment canceled by user', ['paiement_id' => $paiement->id]);
+=======
+                    \Log::info('Payment canceled by user', ['paiement_id' => $paiement->id]);
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
                     $redirectUrl = $frontendUrl . '/paiement-annule?transaction_id=' . $transactionId;
                     return response("<script>window.location.href = '{$redirectUrl}';</script>");
                 } elseif ($status === 'approved') {
@@ -337,7 +353,11 @@ class PaiementController extends Controller
     {
         $paiement = Paiement::where('fedapay_transaction_id', $transaction['id'])->first();
         if ($paiement) {
+<<<<<<< HEAD
              Log::info('FedaPay: Transaction approuvée', [
+=======
+            \Log::info('FedaPay: Transaction approuvée', [
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
                 'transaction_id' => $transaction['id'],
                 'paiement_id' => $paiement->id,
                 'montant' => $paiement->montant
@@ -358,7 +378,11 @@ class PaiementController extends Controller
             // Paiement confirmé -> recalcul du statut de l'assurance
             $this->recalculateAssuranceStatus($paiement->assurance_id);
         } else {
+<<<<<<< HEAD
              Log::warning('FedaPay: Transaction approuvée mais paiement non trouvé', [
+=======
+            \Log::warning('FedaPay: Transaction approuvée mais paiement non trouvé', [
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
                 'transaction_id' => $transaction['id']
             ]);
         }
@@ -368,7 +392,11 @@ class PaiementController extends Controller
     {
         $paiement = Paiement::where('fedapay_transaction_id', $transaction['id'])->first();
         if ($paiement) {
+<<<<<<< HEAD
              Log::warning('FedaPay: Transaction declined', [
+=======
+            \Log::warning('FedaPay: Transaction declined', [
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
                 'transaction_id' => $transaction['id'],
                 'paiement_id' => $paiement->id
             ]);
@@ -380,7 +408,11 @@ class PaiementController extends Controller
     {
         $paiement = Paiement::where('fedapay_transaction_id', $transaction['id'])->first();
         if ($paiement) {
+<<<<<<< HEAD
              Log::info('FedaPay: Transaction canceled', [
+=======
+            \Log::info('FedaPay: Transaction canceled', [
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
                 'transaction_id' => $transaction['id'],
                 'paiement_id' => $paiement->id
             ]);
@@ -420,7 +452,11 @@ class PaiementController extends Controller
         $paidAmount = (float) $totalPaid;
         $remainingAmount = max(0, $assuranceAmount - $paidAmount);
 
+<<<<<<< HEAD
          Log::info('Recalcul statut assurance', [
+=======
+        \Log::info('Recalcul statut assurance', [
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
             'assurance_id' => $assuranceId,
             'montant_total' => $assuranceAmount,
             'montant_paye' => $paidAmount,
@@ -432,10 +468,18 @@ class PaiementController extends Controller
         
         if ($remainingAmount <= 0 && $assurance->status !== 'solder') {
             $updates['status'] = 'solder';
+<<<<<<< HEAD
              Log::info('Insurance fully paid', ['assurance_id' => $assuranceId]);
         } else if ($remainingAmount > 0 && $assurance->status !== 'enCours') {
             $updates['status'] = 'enCours';
         }
+=======
+            \Log::info('Insurance fully paid', ['assurance_id' => $assuranceId]);
+        } elseif ($remainingAmount > 0 && $assurance->status !== 'enCours') {
+            $updates['status'] = 'enCours';
+        }
+        
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
         $assurance->update($updates);
     }
 }

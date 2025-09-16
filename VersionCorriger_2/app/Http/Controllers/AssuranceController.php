@@ -21,7 +21,11 @@ class AssuranceController extends Controller
         foreach ($Assurance as $assurance) {
             $totalPaid = $assurance->paiements->sum('montant');
             $montantRestant = max(0, $assurance->montant - $totalPaid);
+<<<<<<< HEAD
             $assurance->setAttribute('montant_restant', $montantRestant);
+=======
+            $assurance->montant_restant = $montantRestant;
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
             $updateData[] = ['id' => $assurance->id, 'montant_restant' => $montantRestant];
         }
         
@@ -49,7 +53,7 @@ class AssuranceController extends Controller
             "puissance"=>"required",
             "duree"=>"required",
             "immatricule"=>"required",
-            "annerFiscal"=>"required",
+            "anneeFiscale"=>"required",
             "echeance"=>"required",
             "method_epargne"=>"required",
             "montant"=>"required",
@@ -82,7 +86,7 @@ class AssuranceController extends Controller
             "puissance"=>$request->puissance,
             "duree"=>$request->duree,
             "immatricule"=>$request->immatricule,
-            "annerFiscal"=>$request->annerFiscal,
+            "anneeFiscale"=>$request->anneeFiscale,
             "echeance"=>$request->echeance,
             "method_epargne"=>$request->method_epargne,
             "montant"=>$montant,
@@ -127,7 +131,7 @@ class AssuranceController extends Controller
 
         $allowed = [
             'code','client_id','categorie_id','type','caburant','puissance','duree',
-            'immatricule','annerFiscal','echeance','method_epargne','montant','place','poids','user_id'
+            'immatricule','anneeFiscale','echeance','method_epargne','montant','place','poids','user_id'
         ];
         $payload = $request->only($allowed);
 
@@ -193,7 +197,11 @@ class AssuranceController extends Controller
         // Calculer montant_restant sans requêtes supplémentaires
         foreach ($Assurance as $assurance) {
             $totalPaid = $assurance->paiements->sum('montant');
+<<<<<<< HEAD
             $assurance->setAttribute('montant_restant', max(0, $assurance->montant - $totalPaid));
+=======
+            $assurance->montant_restant = max(0, $assurance->montant - $totalPaid);
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
         }
         
         return response()->json([
@@ -221,4 +229,8 @@ class AssuranceController extends Controller
         
         return $montantRestant;
     }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> d6ea7004da59501b504e751dc1df0283b3e20b9f
